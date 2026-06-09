@@ -21,8 +21,33 @@ def fetch_system_prices(date_str: str) -> pd.DataFrame:
     df = df.sort_values("settlementPeriod").reset_index(drop=True)
     return df
 
-date_str = settlement_date.strftime("%Y-%m-%d")
+def plot_price_bars(df):
+    colours = []
+    for value in df["netImbalanceVolume"]:
+        if value > 0:
+            colours.append("red")
+        else:
+            colours.append("steelblue")
 
+    fig = go.Figure()
+    fig.add_trace(go.Bar(
+        x=df["startTime"],
+        y=df["systemSellPrice"],
+        marker_color=colours,
+        name="System Sell Price"
+    ))
+
+    fig.update_layout(
+        title="System Sell Price coloured by Imbalance Direction",
+        xaxis_title="Time",
+        yaxis_title="£/MWh",
+        template="plotly_white",
+        height=400
+    )
+
+    return fig
+
+date_str = settlement_date.strftime("%Y-%m-%d")
 with st.spinner("Fetching data from Elexon..."):
     df = fetch_system_prices(date_str)
 
@@ -35,7 +60,6 @@ col4.metric("Short periods", f"{(df['netImbalanceVolume'] > 0).sum()} / 48")
 st.divider()
 
 fig = go.Figure()
-
 fig.add_trace(go.Scatter(
     x=df["startTime"],
     y=df["systemSellPrice"],
@@ -45,7 +69,6 @@ fig.add_trace(go.Scatter(
     marker=dict(size=5),
     yaxis="y1"
 ))
-
 fig.add_trace(go.Scatter(
     x=df["startTime"],
     y=df["netImbalanceVolume"],
@@ -54,7 +77,6 @@ fig.add_trace(go.Scatter(
     line=dict(color="coral", width=1.5, dash="dot"),
     yaxis="y2"
 ))
-
 fig.update_layout(
     title=f"Imbalance Price vs Net Imbalance Volume — {date_str}",
     xaxis_title="Time",
@@ -69,8 +91,12 @@ fig.update_layout(
     legend=dict(x=0.01, y=0.99),
     height=500
 )
-
 st.plotly_chart(fig, use_container_width=True)
+
+st.divider()
+
+fig_bars = plot_price_bars(df)
+st.plotly_chart(fig_bars, use_container_width=True)
 
 st.divider()
 
