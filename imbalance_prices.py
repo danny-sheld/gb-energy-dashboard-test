@@ -8,7 +8,8 @@ st.title("GB Imbalance Price Dashboard")
 st.caption("Data sourced from Elexon BMRS API")
 
 st.sidebar.header("Settings")
-settlement_date = st.sidebar.date_input("Settlement date")
+start_date = st.sidebar.date_input("Start Date")
+end_date = st.sidebar.date_input("End Date")
 
 @st.cache_data
 def fetch_system_prices(date_str: str) -> pd.DataFrame:
@@ -19,6 +20,14 @@ def fetch_system_prices(date_str: str) -> pd.DataFrame:
     df["startTime"] = pd.to_datetime(df["startTime"])
     df["systemSellPrice"] = df["systemSellPrice"].round(2)
     df = df.sort_values("settlementPeriod").reset_index(drop=True)
+    return df
+
+def fetch_date_range(start_date, end_date):
+    date_range = pd.date_range(start_date, end_date)
+    dfs = []
+    for dates in date_range:
+        dfs.append(fetch_system_prices(dates.strftime("%Y-%m-%d")))
+    df = pd.concat(dfs, ignore_index=True)
     return df
 
 def plot_price_bars(df):
@@ -47,7 +56,7 @@ def plot_price_bars(df):
 
     return fig
 
-def plot_price_line(df, date_str):
+def plot_price_line(df, start_date, end_date):
     fig = go.Figure()
     fig.add_trace(go.Scatter(
         x=df["startTime"],
@@ -67,7 +76,7 @@ def plot_price_line(df, date_str):
         yaxis="y2"
     ))
     fig.update_layout(
-        title=f"Imbalance Price vs Net Imbalance Volume — {date_str}",
+        title=f"Imbalance Price vs Net Imbalance Volume — {start_date} to {end_date}",
         xaxis_title="Time",
         hovermode="x unified",
         template="plotly_white",
@@ -82,19 +91,20 @@ def plot_price_line(df, date_str):
     )
     return fig
 
-date_str = settlement_date.strftime("%Y-%m-%d")
+start_date_str = start_date.strftime("%Y-%m-%d")
+end_date_str = end_date.strftime("%Y-%m-%d")
 with st.spinner("Fetching data from Elexon..."):
-    df = fetch_system_prices(date_str)
+    df = fetch_date_range(start_date_str, end_date_str)
 
 col1, col2, col3, col4 = st.columns(4)
 col1.metric("Average price", f"£{df['systemSellPrice'].mean():.2f}/MWh")
 col2.metric("Peak price", f"£{df['systemSellPrice'].max():.2f}/MWh")
 col3.metric("Min price", f"£{df['systemSellPrice'].min():.2f}/MWh")
-col4.metric("Short periods", f"{(df['netImbalanceVolume'] > 0).sum()} / 48")
+col4.metric("Short periods", f"{(df['netImbalanceVolume'] > 0).sum()}")
 
 st.divider()
 
-fig_lines = plot_price_line(df, date_str)
+fig_lines = plot_price_line(df, start_date, end_date)
 st.plotly_chart(fig_lines, use_container_width=True)
 
 st.divider()
@@ -115,7 +125,22 @@ csv = df.to_csv(index=False).encode("utf-8")
 st.download_button(
     label="Download CSV",
     data=csv,
-    file_name=f"imbalance_{date_str}.csv",
+    file_name=f"imbalance_{start_date_str}_to_{end_date_str}.csv",
     mime="text/csv"
 )
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
