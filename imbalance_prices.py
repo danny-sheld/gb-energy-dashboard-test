@@ -47,6 +47,41 @@ def plot_price_bars(df):
 
     return fig
 
+def plot_price_line(df, date_str):
+    fig = go.Figure()
+    fig.add_trace(go.Scatter(
+        x=df["startTime"],
+        y=df["systemSellPrice"],
+        mode="lines+markers",
+        name="System Sell Price (£/MWh)",
+        line=dict(color="steelblue", width=2),
+        marker=dict(size=5),
+        yaxis="y1"
+    ))
+    fig.add_trace(go.Scatter(
+        x=df["startTime"],
+        y=df["netImbalanceVolume"],
+        mode="lines",
+        name="Net Imbalance Volume (MWh)",
+        line=dict(color="coral", width=1.5, dash="dot"),
+        yaxis="y2"
+    ))
+    fig.update_layout(
+        title=f"Imbalance Price vs Net Imbalance Volume — {date_str}",
+        xaxis_title="Time",
+        hovermode="x unified",
+        template="plotly_white",
+        yaxis=dict(title=dict(text="£/MWh", font=dict(color="steelblue"))),
+        yaxis2=dict(
+            title=dict(text="Net Imbalance Volume (MWh)", font=dict(color="coral")),
+            overlaying="y",
+            side="right"
+        ),
+        legend=dict(x=0.01, y=0.99),
+        height=500
+    )
+    return fig
+
 date_str = settlement_date.strftime("%Y-%m-%d")
 with st.spinner("Fetching data from Elexon..."):
     df = fetch_system_prices(date_str)
@@ -59,39 +94,8 @@ col4.metric("Short periods", f"{(df['netImbalanceVolume'] > 0).sum()} / 48")
 
 st.divider()
 
-fig = go.Figure()
-fig.add_trace(go.Scatter(
-    x=df["startTime"],
-    y=df["systemSellPrice"],
-    mode="lines+markers",
-    name="System Sell Price (£/MWh)",
-    line=dict(color="steelblue", width=2),
-    marker=dict(size=5),
-    yaxis="y1"
-))
-fig.add_trace(go.Scatter(
-    x=df["startTime"],
-    y=df["netImbalanceVolume"],
-    mode="lines",
-    name="Net Imbalance Volume (MWh)",
-    line=dict(color="coral", width=1.5, dash="dot"),
-    yaxis="y2"
-))
-fig.update_layout(
-    title=f"Imbalance Price vs Net Imbalance Volume — {date_str}",
-    xaxis_title="Time",
-    hovermode="x unified",
-    template="plotly_white",
-    yaxis=dict(title=dict(text="£/MWh", font=dict(color="steelblue"))),
-    yaxis2=dict(
-        title=dict(text="Net Imbalance Volume (MWh)", font=dict(color="coral")),
-        overlaying="y",
-        side="right"
-    ),
-    legend=dict(x=0.01, y=0.99),
-    height=500
-)
-st.plotly_chart(fig, use_container_width=True)
+fig_lines = plot_price_line(df, date_str)
+st.plotly_chart(fig_lines, use_container_width=True)
 
 st.divider()
 
@@ -114,3 +118,4 @@ st.download_button(
     file_name=f"imbalance_{date_str}.csv",
     mime="text/csv"
 )
+
